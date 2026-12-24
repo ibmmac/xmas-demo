@@ -53,3 +53,7 @@ Text always stays sharp. To choose yourself: `--scale 0.5 --msaa 0 --no-shadows`
 `timeline.c` running order and scroll texts, `scenes.c` scenes, `songs.c` tunes, `synth.c` sound,
 `gfx.c` renderer, `mesh.c` shapes, `text.c` font and overlays, `audio.c` / `radio.c` playback.
 `make debug` builds with the address and undefined-behaviour sanitizers.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
