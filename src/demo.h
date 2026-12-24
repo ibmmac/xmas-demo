@@ -1,0 +1,108 @@
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#include <SDL.h>
+#include "vecmath.h"
+
+// ---- mesh.c
+typedef struct { float p[3], n[3], uv[2]; } Vertex;
+typedef struct { Vertex *v; int nv; unsigned *i; int ni; } MeshData;
+typedef enum { M_CUBE, M_SPHERE, M_BALL, M_DOT, M_CYL, M_CONE, M_NEEDLE, M_PRISM, M_TORUS, M_BOW, M_HALO,
+               M_STAR, M_ROBE, M_CANE, M_FIR, M_PINE, M_STRAWBED, M_CRIBSTRAW, M_FLEECE, M_TERRAIN, M_COUNT } Mesh;
+MeshData mesh_build(Mesh m);
+float terrain(float x, float z);
+
+// ---- gfx.c
+enum { P_PLAIN, P_STRIPE, P_SNOW, P_WOOD, P_NOFOG, P_SAND, P_STRAW, P_BAKED };   // P_BAKED: colour comes from uv.x, see mesh.c
+enum { SKY_NIGHT, SKY_BARS, SKY_SPACE };
+typedef struct {                       // everything a scene decides about one frame
+    vec3 eye, at; float fov, roll;
+    int sky; vec3 top, hor, moon; float moonsize, stars, aurora;
+    vec3 sundir, suncol, ambup, ambdn; float fog;
+    vec3 shcenter; float shradius;     // shadow volume; radius 0 = no shadows
+    int snow; float exposure;
+    struct { vec3 p; float r; vec3 c; } light[4]; int nlights;
+} Frame;
+typedef struct { float boot, tear, bars, fade; } Post;
+typedef struct { float lead, arp, bass, drum; } Levels;
+extern const vec3 PAL[16];             // C64-inspired palette, sRGB
+extern int g_w, g_h;                   // output size in pixels
+extern float g_scale;                  // internal 3D resolution factor
+extern int g_msaa;
+extern bool g_shadows;
+
+bool gfx_init(void);
+void gfx_resize(int w, int h);
+void gfx_begin(void);
+void put(Mesh m, mat4 M, vec3 col, float emis, float refl, int pat, float param);
+void glow(vec3 p, float size, vec3 col);
+void beam(vec3 a, vec3 b, float wa, float wb, vec3 col);
+void gfx_scene(const Frame *f, float t, Levels l);
+void gfx_boot_target(void);            // direct text drawing at the 384x272 boot screen
+void gfx_composite(Post p, float t, unsigned fbo);
+unsigned gfx_capture_fbo(void);
+void gfx_read(uint8_t *rgb);
+void gfx_finish(void);
+void gfx_text_draw(const float *v, int nverts, int w, int h);
+void gfx_font(const uint8_t *px, int w, int h);
+
+// ---- text.c
+void text_init(void);
+void text_rect(float x, float y, float w, float h, vec3 c, float a);
+void text_char(float x, float y, float s, char ch, vec3 top, vec3 bot, float a);
+void text_str(float x, float y, float s, const char *str, vec3 c, float a);
+void text_flush(int w, int h);
+void text_boot(float t);
+void text_scroller(const char *msg, float t, float calm, float alpha);
+void text_copper(float t, float alpha);
+void text_greeting(float t);
+
+// ---- timeline.c
+enum { SC_BOOT, SC_TREE, SC_VILLAGE, SC_ORNAMENTS, SC_TUNNEL, SC_MANGER, SC_FINALE, SC_COUNT };
+typedef struct { const char *name; int song; double bpm; int beats, transpose, style; double start, dur; } Section;
+extern Section SECT[SC_COUNT];
+extern double SHOW_LEN;
+void timeline_init(void);
+int timeline_at(double t);
+void timeline_draw(double t, Levels l, const char *radio_title, const char *status, unsigned fbo);
+#define BOOT_TEAR 11.5f
+int boot_typed(float t);               // how many characters have been typed
+
+// ---- scenes.c
+void scene_draw(int sc, float t, float beat, Levels l, Frame *f);
+
+// ---- songs.c
+typedef struct { float start, dur; int note; } Note;            // beats; note = MIDI number
+typedef struct { float start, dur; int root; bool minor; } Chord;
+typedef struct { const Note *n; int nn; const Chord *c; int nc; float beats; } Song;
+enum { SONG_NONE, SONG_JINGLE, SONG_DECK, SONG_WISH, SONG_JINGLE_CHORUS, SONG_SILENT, SONG_COUNT };
+void songs_init(void);
+const Song *song_get(int id);
+
+// ---- synth.c
+#define SR 44100
+enum { ST_BOOT, ST_BOUNCE, ST_WALTZ, ST_DANCE, ST_GENTLE, ST_PARTY };
+void synth_seek(double t);
+double synth_time(void);
+void synth_render(float *stereo, int frames);
+Levels synth_levels(void);
+
+// ---- radio.c
+typedef enum { RADIO_OFF, RADIO_CONNECTING, RADIO_PLAYING, RADIO_ERROR } RadioState;
+bool radio_available(void);
+void radio_start(const char *url);
+void radio_stop(void);
+RadioState radio_state(void);
+int radio_read(float *stereo, int frames);   // audio thread; never blocks
+void radio_info(char *title, int tn, char *err, int en);
+
+// ---- audio.c
+bool audio_open(void);
+void audio_close(void);
+void audio_pause(bool p);
+void audio_seek(double t);
+double audio_time(void);
+Levels audio_levels(void);
+void audio_volume(float v);
+void audio_use_radio(bool on);
+bool audio_radio_lost(void);           // true once if radio ran dry and synth took over

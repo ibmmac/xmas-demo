@@ -1,0 +1,55 @@
+# XMAS 64
+
+A Christmas demo for Linux in the spirit of the Commodore 64 scene, with modern 3D rendering.
+About 3:40 long, looping. All graphics, the font and the synth music are generated in code.
+
+## Build and run
+
+    sudo apt install gcc make pkg-config libsdl2-dev
+    make
+    ./xmas            # or ./xmas --fullscreen
+
+Internet radio is optional and needs two more packages:
+
+    sudo apt install libcurl4-openssl-dev libmpg123-dev
+    make clean all
+
+Needs OpenGL 3.3.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| Space | pause |
+| Left / Right | previous / next scene |
+| M | switch between the synth and internet radio |
+| + / - | volume |
+| F | fullscreen |
+| Esc | quit |
+
+## Scenes
+
+Boot screen, Christmas tree, village, ornaments with raster bars, candy-cane tunnel, manger, finale.
+Scene lengths come from the music (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas,
+Silent Night; all public domain), and the lights follow the synth voices.
+
+## Radio
+
+M plays 181.FM Christmas Mix. Use another station with `--radio URL` (MP3 stream, `.pls` or `.m3u`).
+If the stream fails, the demo returns to the synth. Track titles appear in the scroller.
+
+## Slow graphics cards
+
+The 3D resolution drops automatically when frames take too long, then shadows are switched off.
+Text always stays sharp. To choose yourself: `--scale 0.5 --msaa 0 --no-shadows`.
+`./xmas --bench` prints frame times per scene.
+
+## Other options
+
+`./xmas --help` lists everything, including `--shot T file.bmp` (a still) and `--wav file.wav N` (the music).
+
+## Source
+
+`timeline.c` running order and scroll texts, `scenes.c` scenes, `songs.c` tunes, `synth.c` sound,
+`gfx.c` renderer, `mesh.c` shapes, `text.c` font and overlays, `audio.c` / `radio.c` playback.
+`make debug` builds with the address and undefined-behaviour sanitizers.
