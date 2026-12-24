@@ -3,6 +3,8 @@
 A Christmas demo for Linux in the spirit of the Commodore 64 scene, with modern 3D rendering.
 About 3:40 long, looping. All graphics, the font and the synth music are generated in code.
 
+![Manger scene: a lantern-lit stable under the Star of Bethlehem](docs/manger.png)
+
 ## Build and run
 
     sudo apt install gcc make pkg-config libsdl2-dev
@@ -28,6 +30,12 @@ Needs OpenGL 3.3.
 | Esc | quit |
 
 ## Scenes
+
+| | |
+|---|---|
+| ![C64-style boot screen with loader stripes](docs/boot.png) | ![Christmas tree under the northern lights](docs/tree.png) |
+| ![Snowy village with a sleigh crossing the moon](docs/village.png) | ![Reflective baubles in front of raster bars](docs/ornaments.png) |
+| ![Candy-cane tunnel](docs/tunnel.png) | ![Finale with fireworks and a Merry Christmas greeting](docs/finale.png) |
 
 Boot screen, Christmas tree, village, ornaments with raster bars, candy-cane tunnel, manger, finale.
 Scene lengths come from the music (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas,
