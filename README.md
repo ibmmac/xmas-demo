@@ -1,7 +1,7 @@
 # XMAS 64
 
 A Christmas demo for Linux in the spirit of the Commodore 64 scene, with modern 3D rendering.
-About 3:40 long, looping. All graphics, the font and the synth music are generated in code.
+About 3:40 long, looping; order and lengths can be changed in `xmas.conf`. All graphics, the font and the synth music are generated in code.
 
 ![Manger scene: a lantern-lit stable under the Star of Bethlehem](docs/manger.png)
 
@@ -41,9 +41,22 @@ Boot screen, Christmas tree, village, ornaments with raster bars, candy-cane tun
 Scene lengths come from the music (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas,
 Silent Night; all public domain), and the lights follow the synth voices.
 
+## Settings
+
+Edit `xmas.conf`, next to the program, and restart the demo:
+
+    tree    = auto    # as long as its tune
+    village = 60      # 60 seconds (5 to 3600)
+    tunnel  = off     # not shown
+    radio   = http://listen.181fm.com/181-xmix_128k.mp3
+
+Screens run in the order they are listed, and one may be listed more than once. Tunes repeat in
+long scenes and fade out in short ones. `--config FILE` uses another file.
+
 ## Radio
 
-M plays 181.FM Christmas Mix. Use another station with `--radio URL` (MP3 stream, `.pls` or `.m3u`).
+M plays the station set in `xmas.conf`, by default 181.FM Christmas Mix. `--radio URL` overrides it.
+Links can be an MP3 stream, `.pls` or `.m3u`.
 If the stream fails, the demo returns to the synth. Track titles appear in the scroller.
 
 ## Slow graphics cards
@@ -59,7 +72,8 @@ Text always stays sharp. To choose yourself: `--scale 0.5 --msaa 0 --no-shadows`
 ## Source
 
 `timeline.c` running order and scroll texts, `scenes.c` scenes, `songs.c` tunes, `synth.c` sound,
-`gfx.c` renderer, `mesh.c` shapes, `text.c` font and overlays, `audio.c` / `radio.c` playback.
+`gfx.c` renderer, `mesh.c` shapes, `text.c` font and overlays, `audio.c` / `radio.c` playback,
+`config.c` settings.
 `make debug` builds with the address and undefined-behaviour sanitizers.
 
 ## License

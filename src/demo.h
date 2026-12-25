@@ -55,21 +55,31 @@ void text_flush(int w, int h);
 void text_boot(float t);
 void text_scroller(const char *msg, float t, float calm, float alpha);
 void text_copper(float t, float alpha);
-void text_greeting(float t);
+void text_greeting(float t, float dur);
 
 // ---- timeline.c
 enum { SC_BOOT, SC_TREE, SC_VILLAGE, SC_ORNAMENTS, SC_TUNNEL, SC_MANGER, SC_FINALE, SC_COUNT };
-typedef struct { const char *name; int song; double bpm; int beats, transpose, style; double start, dur; } Section;
-extern Section SECT[SC_COUNT];
+#define MAX_SHOW 64
+typedef struct { const char *name; int song; double bpm; int beats, transpose, style; } Section;
+typedef struct { int sc; double start, dur; int loops; bool cut; } Item;   // one screen of the show; cut = ends in mid-tune
+extern const Section SECT[SC_COUNT];
+extern Item SHOW[MAX_SHOW];
+extern int SHOW_N;
 extern double SHOW_LEN;
-void timeline_init(void);
-int timeline_at(double t);
+bool timeline_add(int sc, double secs);   // secs 0 = as long as the tune; false when full
+void timeline_init(void);              // works out start times; adds every scene if none was added
+double section_len(int sc);            // length of the tune in seconds
+int timeline_at(double t);             // index into SHOW
 void timeline_draw(double t, Levels l, const char *radio_title, const char *status, unsigned fbo);
-#define BOOT_TEAR 11.5f
+#define BOOT_TEAR 11.5f                // in the boot screen's own time, before it is stretched to its length
 int boot_typed(float t);               // how many characters have been typed
 
 // ---- scenes.c
-void scene_draw(int sc, float t, float beat, Levels l, Frame *f);
+void scene_draw(int sc, float t, float dur, float beat, Levels l, Frame *f);
+
+// ---- config.c
+extern char g_station[1024], g_config_msg[100];
+bool config_load(const char *path);    // NULL = xmas.conf beside the program, if there is one
 
 // ---- songs.c
 typedef struct { float start, dur; int note; } Note;            // beats; note = MIDI number

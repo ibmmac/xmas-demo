@@ -3,7 +3,7 @@
 #include "demo.h"
 
 typedef struct { double ph; float env; bool gate; int stage; float f; } Osc;
-static int64_t pos; static int sec = -1;
+static int64_t pos; static int sec = -1, loop; static bool faded;
 static Osc lead, arp, bass;
 static int ni, step; static int arpnote[4]; static float lead_mul;
 static float kick, kickph, snare, hat, tick, ring_t;
@@ -44,7 +44,7 @@ static void on(Osc *o, float f) { o->f = f; o->gate = true; o->stage = 0; }
 
 void synth_seek(double t) {
     t = fmod(t, SHOW_LEN); if (t < 0) t += SHOW_LEN;
-    pos = (int64_t)(t * SR); sec = -1;
+    pos = (int64_t)(t * SR); sec = -1; faded = false;
     memset(echo, 0, sizeof echo); bp = lp = hp_z = clicks = 0;
     memset(&lead, 0, sizeof lead); memset(&arp, 0, sizeof arp); memset(&bass, 0, sizeof bass);
     kick = snare = hat = tick = 0;
@@ -94,26 +94,31 @@ void synth_render(float *out, int n) {
     for (int i = 0; i < n; i++, pos++) {
         if (pos >= end) { pos = 0; sec = -1; }
         double t = (double)pos / SR; int q = timeline_at(t);
-        const Section *S = &SECT[q]; const Song *g = song_get(S->song);
-        float beat = (float)((t - S->start) * S->bpm / 60);
+        const Item *I = &SHOW[q]; const Section *S = &SECT[I->sc]; const Song *g = song_get(S->song);
+        double lt = t - I->start, len = section_len(I->sc);
+        int lp_n = (int)(lt / len); if (lp_n >= I->loops) lp_n = I->loops - 1;     // the tune repeats in a long scene
+        float beat = (float)(lt * S->bpm / 60 - (double)lp_n * S->beats);
         if (q != sec) {
-            sec = q; step = (int)floorf(beat * 2) - 1; lead.gate = arp.gate = bass.gate = false; ni = 0;
+            if (faded) lead.env = arp.env = bass.env = kick = snare = hat = ring_t = bp = lp = 0;   // stay silent after a fade
+            sec = q; loop = lp_n; faded = I->cut; step = (int)floorf(beat * 2) - 1; lead.gate = arp.gate = bass.gate = false; ni = 0;
             while (ni < g->nn && g->n[ni].start < beat - .02f) ni++;
         }
-        bool gentle = S->style == ST_GENTLE, boot = q == SC_BOOT;
+        if (lp_n != loop) { loop = lp_n; ni = 0; lead.gate = false; }
+        bool gentle = S->style == ST_GENTLE, boot = I->sc == SC_BOOT;
         int st = (int)floorf(beat * 2);
-        if (st != step) { step = st; if (!boot && st * .5f < g->beats) steps(S, g, st); }
+        if (st != step) { step = st; if (!boot && st * .5f < g->beats) steps(S, g, st); else arp.gate = bass.gate = false; }
         if (ni < g->nn && beat >= g->n[ni].start) { on(&lead, mtof(g->n[ni].note + S->transpose + (gentle ? 12 : 0))); lead_mul = 1; ni++; }
         else if (ni > 0 && lead.gate && beat > g->n[ni-1].start + g->n[ni-1].dur * .88f) lead.gate = false;
 
         float frame = floorf(t * 50), m = 0, L = 0, R = 0, no = noise();
         if (boot) {
-            int ty = boot_typed(t);
+            double bt = lt * (len / I->dur);                    // boot time, stretched to the scene's length
+            int ty = boot_typed(bt);
             if (ty != (int)clicks) { if (ty > (int)clicks) tick = 1; clicks = ty; }
-            float ld = (t > 4.8 && t < 9.4) ? .05f : 0;     // tape-style loader chatter
-            if (ld > 0) { float r = hash1((int)(t * 90)); arp.f = 250 + 1900 * r * r; m += ld * pulse(&arp, .5f); }
-            if (t > BOOT_TEAR - .6) {                          // riser into the first scene
-                float k = (t - BOOT_TEAR + .6) / 4.1; static const int up[4] = {0, 4, 7, 12};
+            float ld = (bt > 4.8 && bt < 9.4) ? .05f : 0;     // tape-style loader chatter
+            if (ld > 0) { float r = hash1((int)(lt * 90)); arp.f = 250 + 1900 * r * r; m += ld * pulse(&arp, .5f); }
+            if (bt > BOOT_TEAR - .6) {                          // riser into the first scene
+                float k = (bt - BOOT_TEAR + .6) / 4.1; static const int up[4] = {0, 4, 7, 12};
                 lead.f = mtof(48 + up[(int)frame & 3] + 12 * (((int)frame >> 2) & 1) + 5 * floorf(k * 3)); lead.env = k;
                 m += .11f * k * pulse(&lead, .5f - .3f * k) + .06f * k * k * no;
             } else lead.env = 0;
@@ -147,6 +152,7 @@ void synth_render(float *out, int n) {
             float dr = kick * kick + snare * .6f;
             lev.lead += (le - lev.lead) * .002f; lev.arp += (ae - lev.arp) * .002f; lev.bass += (be - lev.bass) * .002f; lev.drum += (dr - lev.drum) * .004f;
         }
+        if (I->cut) { float k = clampf(I->dur - lt, 0, 1); m *= k; L *= k; R *= k; }     // stopped in mid-tune: fade out
         if (boot) { lev.lead = lead.env; lev.arp = lev.bass = lev.drum = 0; }
         int dl = (int)(SR * 60 / S->bpm * (gentle ? .75f : 1.5f)); while (dl >= EL) dl /= 2;
         float eL = echo[0][(ew - dl) & (EL-1)], eR = echo[1][(ew - dl * 2 / 3) & (EL-1)];

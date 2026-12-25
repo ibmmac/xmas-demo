@@ -170,6 +170,8 @@ static void village(float t, Levels l) {
 }
 
 // ---------------------------------------------------------------- scenes
+static float cam;                      // scene time for one-way camera moves, paced to fit the scene's length
+static float length, stretch;          // seconds this scene lasts, and that relative to its tune
 static void sc_tree(float t, float beat, Levels l, Frame *f) {
     night(f);
     float a = .5f + t * .17f, d = 17.0f - 2.2f * sstep(0, 14, t) + 1.5f * sinf(t * .21f);
@@ -190,7 +192,7 @@ static void sc_tree(float t, float beat, Levels l, Frame *f) {
 }
 static void sc_village(float t, float beat, Levels l, Frame *f) {
     (void)beat; night(f);
-    float k = sstep(0, 36, t);
+    float k = sstep(0, 36, cam);
     f->eye = v3(-5.5f + 9.5f*k, 7.6f - 3.2f*sinf(k*PIf*.5f), 27 - 9.5f*k); f->at = v3(-1 + 1.5f*k, 4.6f + 1.6f*k, -6); f->fov = .92f;
     f->moon = v3(.06f, .33f, -1); f->moonsize = .125f; f->aurora = .25f; f->fog = .009f;
     f->sundir = v3(.35f, .75f, -.45f); f->suncol = v3(.36f,.46f,.80f); f->shcenter = v3(0, 1, -2); f->shradius = 24; f->snow = 4500;
@@ -199,7 +201,7 @@ static void sc_village(float t, float beat, Levels l, Frame *f) {
     village(t, l);
     mat4 X = T(0, 0, 1); bigtree(X, 5.2f, beat, t, l, true); snowman(-2.9f, 7.6f, .2f, t);
     // Keep the sleigh between camera and moon when it crosses.
-    vec3 m = norm(f->moon), p = add(f->eye, mulf(m, 62)); float x = (t - 19) * 2.0f;
+    vec3 m = norm(f->moon), p = add(f->eye, mulf(m, 62)); float x = (t - 19 * stretch) * 2.0f;
     if (fabsf(x) < 60) sleigh(mul3(T(p.x + x - 6, p.y - 1.5f + 2.2f*sinf(x*.045f + .4f), p.z), RZ(.08f), S(1.5f,1.5f,1.5f)), t);
 }
 static void sc_ornaments(float t, float beat, Levels l, Frame *f) {
@@ -328,7 +330,7 @@ static void palm(float x, float z, float h, int seed, float t) {
 }
 static void sc_manger(float t, float beat, Levels l, Frame *f) {
     (void)beat; night(f);
-    float k = sstep(0, 38, t);
+    float k = sstep(0, 38, cam);
     f->eye = v3(-3.4f + 4.2f*k, 2.7f - .55f*k, 14.2f - 5.0f*k); f->at = v3(0, 3.35f - .45f*k, -.5f); f->fov = .80f - .06f*k;
     f->top = v3(.005f,.010f,.05f); f->hor = v3(.05f,.05f,.13f); f->moonsize = 0; f->aurora = 0; f->stars = 1.5f; f->fog = .010f; f->exposure = 1.2f;
     f->sundir = v3(-.45f,.75f,.65f); f->suncol = v3(.30f,.36f,.60f); f->ambup = v3(.10f,.12f,.24f); f->ambdn = v3(.07f,.06f,.08f);
@@ -411,10 +413,10 @@ static void sc_manger(float t, float beat, Levels l, Frame *f) {
         glow(d, .035f, mulf(v3(1,.7f,.3f), .5f + .5f*sinf(t*1.3f + q)));
     }
 }
-static void fireworks(float t, Frame *f) {
+static void fireworks(float t, float dur, Frame *f) {
     const float every = .62f;
-    for (int b = 0; b < 44; b++) {
-        float t0 = 2.2f + b*every, a = t - t0; if (a < -1 || a > 3) continue;
+    for (int b = (int)fmaxf(0, (t - 5.5f) / every); b*every < t; b++) {
+        float t0 = 2.2f + b*every, a = t - t0; if (a < -1 || a > 3 || t0 > dur - 1) continue;
         vec3 c = v3((hash1(b*3)-.5f)*36, 13 + 8*hash1(b*5), -16 - 8*hash1(b*7)), k = mix3(rgb(BULB[b & 3]), v3(1,.9f,.8f), .12f);
         if (a < 0) { float q = 1 + a; vec3 p = v3(c.x, c.y*(1-(1-q)*(1-q)), c.z); glow(p, .7f, v3(1,.75f,.4f)); beam(p, sub(p, v3(0,2,0)), .06f, 0, v3(.7f,.4f,.15f)); continue; }
         if (a < .35f) { glow(c, 9*(1-a), mulf(k, 1.2f*(1 - a/.35f))); if (f->nlights < 4) light(f, v3(c.x*.5f, 14, 0), 40, mulf(k, 1.2f*(1-a/.35f))); }
@@ -429,14 +431,15 @@ static void fireworks(float t, Frame *f) {
     }
 }
 static void sc_finale(float t, float beat, Levels l, Frame *f) {
-    night(f); float a = -.32f + .022f*t;
-    f->eye = v3(sinf(a)*23, 5.2f + .06f*t, cosf(a)*23); f->at = v3(0, 7.2f, 0); f->fov = .98f; f->moonsize = 0; f->aurora = .8f; f->fog = .009f;
+    night(f); float a = -.32f + .022f*cam;
+    f->eye = v3(sinf(a)*23, 5.2f + .06f*cam, cosf(a)*23); f->at = v3(0, 7.2f, 0); f->fov = .98f; f->moonsize = 0; f->aurora = .8f; f->fog = .009f;
     f->shcenter = v3(0, 2, 0); f->shradius = 22; f->snow = 2600;
     light(f, v3(0, 9.5f, 1), 15, v3(1,.68f,.25f)); light(f, v3(-4.6f,2.7f,5.2f), 9, v3(1.5f,.85f,.32f)); light(f, v3(4.6f,2.7f,5.2f), 9, v3(1.5f,.85f,.32f));
-    fireworks(t, f); village(t, l); bigtree(T(0, 0, 1), 8.4f, beat, t, l, true);
+    fireworks(t, length, f); village(t, l); bigtree(T(0, 0, 1), 8.4f, beat, t, l, true);
     snowman(-3.4f, 7.4f, .1f, t); snowman(3.5f, 7.8f, -.2f, t*1.1f);
 }
-void scene_draw(int sc, float t, float beat, Levels l, Frame *f) {
+void scene_draw(int sc, float t, float dur, float beat, Levels l, Frame *f) {
     static void (*const fn[SC_COUNT])(float, float, Levels, Frame *) = {sc_tree, sc_tree, sc_village, sc_ornaments, sc_tunnel, sc_manger, sc_finale};
+    length = dur; stretch = dur / (float)section_len(sc); cam = t / stretch;
     *f = (Frame){0}; fn[sc](t, beat, l, f);
 }

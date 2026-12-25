@@ -14,8 +14,9 @@ static void usage(void) {
          "  --msaa N             antialiasing samples (default 4, 0 = off)\n"
          "  --no-shadows         turn off shadows (faster)\n"
          "  --start T            start at T seconds\n"
-         "  --radio URL          station for the M key: MP3 stream or .pls/.m3u\n"
-         "                       (default: 181.FM Christmas Mix)\n"
+         "  --config FILE        settings: screens, times and radio station\n"
+         "                       (default: xmas.conf beside the program)\n"
+         "  --radio URL          station for the M key, instead of the one in the settings\n"
          "  --no-audio           run silently\n"
          "  --exit-after N       quit after N seconds\n"
          "  --shot T FILE.bmp    render the frame at T seconds and exit (can be repeated)\n"
@@ -39,7 +40,7 @@ static int write_wav(const char *fn, double secs) {
     return fclose(f) ? 1 : 0;
 }
 static Levels levels_at(double t) {      // run the synth up to t, so stills show the right lights
-    double from = SECT[timeline_at(t)].start; if (from < t - 3) from = t - 3;
+    double from = SHOW[timeline_at(t)].start; if (from < t - 3) from = t - 3;
     synth_seek(from); float b[2048];
     for (int n = (int)((t - from) * SR); n > 0; n -= 1024) synth_render(b, n > 1024 ? 1024 : n);
     return synth_levels();
@@ -56,23 +57,23 @@ static int shot(double t, const char *fn) {
 }
 static void bench(void) {                 // samples the show evenly: a fixed number of frames per scene
     enum { PER_SCENE = 8 };
-    double sum[SC_COUNT] = {0}, mx[SC_COUNT] = {0}; int n[SC_COUNT] = {0}; double fq = SDL_GetPerformanceFrequency();
+    double sum[MAX_SHOW] = {0}, mx[MAX_SHOW] = {0}; double fq = SDL_GetPerformanceFrequency();
     unsigned fbo = gfx_capture_fbo(); Levels l = {.5f, .5f, .5f, .5f};
-    for (int i = 0; i < 3; i++) { timeline_draw(20, l, NULL, NULL, fbo); gfx_finish(); }   // warm up
-    for (int k = 0; k < SC_COUNT * PER_SCENE; k++) {
-        const Section *c = &SECT[k / PER_SCENE]; double t = c->start + c->dur * (k % PER_SCENE + .5) / PER_SCENE;
+    for (int i = 0; i < 3; i++) { timeline_draw(fmod(20, SHOW_LEN), l, NULL, NULL, fbo); gfx_finish(); }   // warm up
+    for (int k = 0; k < SHOW_N * PER_SCENE; k++) {
+        int s = k / PER_SCENE; const Item *c = &SHOW[s]; double t = c->start + c->dur * (k % PER_SCENE + .5) / PER_SCENE;
         uint64_t a = SDL_GetPerformanceCounter();
         timeline_draw(t, l, NULL, NULL, fbo); gfx_finish();
-        double ms = (SDL_GetPerformanceCounter() - a) * 1000 / fq; int s = timeline_at(t);
-        sum[s] += ms; n[s]++; if (ms > mx[s]) mx[s] = ms;
+        double ms = (SDL_GetPerformanceCounter() - a) * 1000 / fq;
+        sum[s] += ms; if (ms > mx[s]) mx[s] = ms;
         SDL_PumpEvents();
     }
     printf("%dx%d, 3D scale %.2f, msaa %d\n%-10s %8s %8s\n", g_w, g_h, g_scale, g_msaa, "scene", "avg ms", "max ms");
-    for (int i = 0; i < SC_COUNT; i++) printf("%-10s %8.2f %8.2f\n", SECT[i].name, sum[i] / n[i], mx[i]);
+    for (int i = 0; i < SHOW_N; i++) printf("%-10s %8.2f %8.2f\n", SECT[SHOW[i].sc].name, sum[i] / PER_SCENE, mx[i]);
 }
 int main(int argc, char **argv) {
     int w = 1280, h = 720, nshots = 0; bool fs = false, dobench = false, autoscale = true;
-    double start = 0, limit = 0, wavn = 0; const char *wav = NULL, *station = "http://listen.181fm.com/181-xmix_128k.mp3";   // 181.FM Christmas Mix
+    double start = 0, limit = 0, wavn = 0; const char *wav = NULL, *station = NULL, *config = NULL;
     struct { double t; const char *f; } shots[64];
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -83,6 +84,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--no-shadows")) g_shadows = false;
         else if (!strcmp(a, "--msaa")) { ARG(1); g_msaa = atoi(argv[++i]); }
         else if (!strcmp(a, "--start")) { ARG(1); start = atof(argv[++i]); }
+        else if (!strcmp(a, "--config")) { ARG(1); config = argv[++i]; }
         else if (!strcmp(a, "--radio")) { ARG(1); station = argv[++i]; }
         else if (!strcmp(a, "--no-audio")) no_audio = true;
         else if (!strcmp(a, "--exit-after")) { ARG(1); limit = atof(argv[++i]); }
@@ -91,7 +93,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--bench")) dobench = true;
         else { usage(); return strcmp(a, "-h") && strcmp(a, "--help"); }
     }
-    songs_init(); timeline_init(); synth_seek(start);
+    if (!config_load(config) && config) return 1;
+    if (!station) station = g_station;
+    songs_init(); timeline_init(); start = fmod(fmax(start, 0), SHOW_LEN); synth_seek(start);
     if (wav) return write_wav(wav, wavn > 0 ? wavn : SHOW_LEN);
 
     bool offline = nshots || dobench;
@@ -119,6 +123,7 @@ int main(int argc, char **argv) {
     bool radio_on = false, radio_live = false; double radio_stop_at = 0;
     uint64_t last = SDL_GetPerformanceCounter(); double fq = SDL_GetPerformanceFrequency(), slow = 0, slow_n = 0; int cw = 0, ch = 0;
 #define SAY(...) (snprintf(status, sizeof status, __VA_ARGS__), status_until = elapsed + 4)
+    if (*g_config_msg) { SAY("%s", g_config_msg); status_until = 10; }
     while (run) {
         uint64_t now = SDL_GetPerformanceCounter(); double dt = (now - last) / fq; last = now; elapsed += dt;
         double seek = -1; SDL_Event e;
@@ -129,8 +134,8 @@ int main(int argc, char **argv) {
             switch (e.key.keysym.sym) {
             case SDLK_ESCAPE: case SDLK_q: run = false; break;
             case SDLK_SPACE: paused = !paused; if (audio) audio_pause(paused); if (paused) SAY("PAUSED"); else status_until = 0; break;
-            case SDLK_RIGHT: seek = SECT[(sc + 1) % SC_COUNT].start; break;
-            case SDLK_LEFT: seek = SECT[clock - SECT[sc].start > 2 ? sc : (sc + SC_COUNT - 1) % SC_COUNT].start; break;
+            case SDLK_RIGHT: seek = SHOW[(sc + 1) % SHOW_N].start; break;
+            case SDLK_LEFT: seek = SHOW[clock - SHOW[sc].start > 2 ? sc : (sc + SHOW_N - 1) % SHOW_N].start; break;
             case SDLK_f: case SDLK_F11: fs = !fs; SDL_SetWindowFullscreen(win, fs ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); SDL_ShowCursor(!fs); break;
             case SDLK_PLUS: case SDLK_EQUALS: case SDLK_KP_PLUS: case SDLK_MINUS: case SDLK_KP_MINUS: {
                 bool dn = e.key.keysym.sym == SDLK_MINUS || e.key.keysym.sym == SDLK_KP_MINUS;

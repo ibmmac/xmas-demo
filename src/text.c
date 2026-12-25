@@ -114,9 +114,12 @@ void text_copper(float t, float alpha) {
             }
     }
 }
-void text_greeting(float t) {
+void text_greeting(float t, float dur) {
     static const char *L[2] = {"MERRY CHRISTMAS", "AND A HAPPY NEW YEAR"};
-    float a = sstep(3, 4.5f, t) * sstep(17.5f, 16, t);
+    float end = sstep(.3f, 1.2f, dur - t);
+    if (dur < 12) t *= 12 / dur;                        // hurry in a short scene, repeat in a long one
+    else { float n = floorf(t / 30); if (n > 0 && dur - n * 30 < 8) return; t -= n * 30; }
+    float a = sstep(3, 4.5f, t) * sstep(17.5f, 16, t) * end;
     if (a <= 0) return;
     for (int r = 0; r < 2; r++) {
         int n = (int)strlen(L[r]); float s = floorf(g_w * (r ? .62f : .84f) / (n * 8)); if (s < 1) s = 1;
