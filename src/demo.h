@@ -78,7 +78,10 @@ int boot_typed(float t);               // how many characters have been typed
 void scene_draw(int sc, float t, float dur, float beat, Levels l, Frame *f);
 
 // ---- config.c
+#define MAX_MESSAGE 1000
 extern char g_station[1024], g_config_msg[100];
+extern const char *g_message[SC_COUNT];   // scroll text set in xmas.conf; NULL = built in, "" = none
+extern float g_tunnel_speed;
 bool config_load(const char *path);    // NULL = xmas.conf beside the program, if there is one
 
 // ---- songs.c

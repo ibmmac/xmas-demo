@@ -48,10 +48,13 @@ Edit `xmas.conf`, next to the program, and restart the demo:
     tree    = auto    # as long as its tune
     village = 60      # 60 seconds (5 to 3600)
     tunnel  = off     # not shown
+    tunnel speed = 0.5         # 1 is the original speed (0.1 to 3)
+    tree message = HELLO FROM ALL OF US <3
     radio   = http://listen.181fm.com/181-xmix_128k.mp3
 
 Screens run in the order they are listed, and one may be listed more than once. Tunes repeat in
-long scenes and fade out in short ones. `--config FILE` uses another file.
+long scenes and fade out in short ones. Each screen except boot has a scrolling message; leave it
+empty for none, and write `<3` for a heart. `--config FILE` uses another file.
 
 ## Radio
 

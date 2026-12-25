@@ -232,6 +232,7 @@ static void sc_ornaments(float t, float beat, Levels l, Frame *f) {
 }
 static vec3 path(float z) { return v3(2.6f*sinf(z*.045f) + 1.2f*sinf(z*.021f+2), 1.9f*sinf(z*.037f+1) + sinf(z*.063f), -z); }
 static void sc_tunnel(float t, float beat, Levels l, Frame *f) {
+    t *= g_tunnel_speed;
     night(f); f->sky = SKY_SPACE; f->hor = v3(.018f,.006f,.035f); f->fog = .017f; f->fov = 1.15f + .06f*l.drum; f->exposure = 1.1f;
     float z = t * 13; f->eye = path(z); f->at = path(z + 9); f->roll = .35f*sinf(t*.5f);
     f->sundir = v3(.3f,.7f,.7f); f->suncol = v3(.5f,.5f,.55f); f->ambup = v3(.34f,.32f,.42f); f->ambdn = v3(.22f,.14f,.24f);

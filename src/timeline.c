@@ -76,10 +76,10 @@ void timeline_draw(double t, Levels l, const char *radio, const char *status, un
     if (!boot) {
         float a = sstep(.6f, 1.6f, lt) * sstep(.3f, 1.2f, left);
         bool calm = sc == SC_MANGER;
-        if (!calm) text_copper((float)t, a);
-        static char msg[400];
-        if (radio && *radio) { snprintf(msg, sizeof msg, "ON THE RADIO: %s", radio); text_scroller(msg, lt, calm, a); }
-        else text_scroller(SCROLL[sc], lt, calm, a);
+        static char title[400]; const char *msg = g_message[sc] ? g_message[sc] : SCROLL[sc];
+        if (radio && *radio) { snprintf(title, sizeof title, "ON THE RADIO: %s", radio); msg = title; }
+        if (*msg && !calm) text_copper((float)t, a);
+        if (*msg) text_scroller(msg, lt, calm, a);
         if (sc == SC_FINALE) text_greeting(lt, dur);
     }
     if (status && *status) {
